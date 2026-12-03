@@ -112,61 +112,56 @@ for f in "$MAPS_DIR/docs/guidelines/"*.md; do
     echo -e "${GREEN}✓${NC} Copied $(basename "$f")"
 done
 
-# Handle .mcp.json - merge, don't overwrite.
-# Uses node (already a hard prerequisite) rather than python3, so this does not
-# depend on a second runtime. A missing/unset python3 is what silently skipped
-# this step before.
+# Register the MAPS MCP server once, at user scope, with no project path.
+# Claude Code starts the launcher in the session's folder with
+# CLAUDE_PROJECT_DIR set, so every checkout and git worktree gets its own
+# .maps/maps.db. A path in a project or local entry would pin every worktree
+# to one database, and both of those scopes outrank user scope.
 echo -e "${BLUE}Configuring MCP server...${NC}"
 
-MCP_JSON="$PROJECT_DIR/.mcp.json"
-
-# Back up an existing file before touching it
-if [ -f "$MCP_JSON" ]; then
-    echo -e "${YELLOW}Existing .mcp.json found${NC}"
-    cp "$MCP_JSON" "$MCP_JSON.backup"
-    echo -e "${GREEN}✓${NC} Created backup at .mcp.json.backup"
+MAPS_SERVER="$MAPS_DIR/bin/maps-server.sh"
+if command -v claude &> /dev/null; then
+    claude mcp remove maps --scope user > /dev/null 2>&1 || true
+    claude mcp add maps --scope user -- "$MAPS_SERVER" > /dev/null
+    echo -e "${GREEN}✓${NC} Registered 'maps' at user scope"
+else
+    echo -e "${YELLOW}claude CLI not found. Register the server yourself:${NC}"
+    echo "  claude mcp add maps --scope user -- $MAPS_SERVER"
 fi
 
-# Merge (or create) the MAPS entry with node. Paths pass through the environment
-# to avoid any quoting issues. Other mcpServers entries are preserved.
-( cd "$MAPS_DIR" && MCP_JSON="$MCP_JSON" MAPS_DIR="$MAPS_DIR" PROJECT_DIR="$PROJECT_DIR" node <<'NODE'
+# Remove a 'maps' entry that an older setup wrote into .mcp.json. It carries a
+# project path and outranks the user entry. Other entries are preserved.
+MCP_JSON="$PROJECT_DIR/.mcp.json"
+if [ -f "$MCP_JSON" ] && grep -q '"maps"' "$MCP_JSON"; then
+    cp "$MCP_JSON" "$MCP_JSON.backup"
+    ( cd "$MAPS_DIR" && MCP_JSON="$MCP_JSON" node <<'NODE'
 const fs = require('fs');
 const file = process.env.MCP_JSON;
-
-let config = {};
-if (fs.existsSync(file)) {
-  const raw = fs.readFileSync(file, 'utf8').trim();
-  if (raw) {
-    try {
-      config = JSON.parse(raw);
-    } catch (e) {
-      console.error('ERROR: existing .mcp.json is not valid JSON. It was left untouched (backup at .mcp.json.backup).');
-      console.error('  ' + e.message);
-      process.exit(1);
-    }
-  }
+let config;
+try {
+  config = JSON.parse(fs.readFileSync(file, 'utf8'));
+} catch (e) {
+  console.error('ERROR: existing .mcp.json is not valid JSON. It was left untouched.');
+  process.exit(1);
 }
-
-if (typeof config.mcpServers !== 'object' || config.mcpServers === null) {
-  config.mcpServers = {};
+if (config.mcpServers && config.mcpServers.maps) {
+  delete config.mcpServers.maps;
+  fs.writeFileSync(file, JSON.stringify(config, null, 2) + '\n');
+  console.log('Removed the old maps entry from .mcp.json (backup at .mcp.json.backup)');
 }
-
-const existed = Object.prototype.hasOwnProperty.call(config.mcpServers, 'maps');
-config.mcpServers.maps = {
-  command: process.env.MAPS_DIR + '/bin/maps-server.sh',
-  args: [process.env.PROJECT_DIR],
-};
-
-fs.writeFileSync(file, JSON.stringify(config, null, 2) + '\n');
-console.log(existed ? 'Updated MAPS entry in .mcp.json' : 'Wrote MAPS entry to .mcp.json');
 NODE
-)
+    )
+fi
 
-echo -e "${GREEN}✓${NC} MAPS MCP server configured in .mcp.json"
+# A local-scope entry outranks the user entry. Report it, don't remove it.
+if command -v claude &> /dev/null && ( cd "$PROJECT_DIR" && claude mcp get maps 2>/dev/null | grep -q 'Scope: Local' ); then
+    echo -e "${YELLOW}A local-scope 'maps' entry overrides the user entry in this project.${NC}"
+    echo "  Remove it from $PROJECT_DIR with: claude mcp remove maps -s local"
+fi
 
 # Handle .claude/settings.json - merge the SubagentStop telemetry hook in,
 # don't overwrite. Same backup-first, abort-on-parse-failure discipline as the
-# .mcp.json merge above, but hooks.SubagentStop is a list, not a single named
+# .mcp.json cleanup above, but hooks.SubagentStop is a list, not a single named
 # key, so re-running this on every version update must dedupe by exact command
 # string instead of just overwriting one key.
 echo -e "${BLUE}Configuring SubagentStop telemetry hook...${NC}"
@@ -273,7 +268,7 @@ echo "What was installed:"
 echo "  • Agent personas → .claude/agents/"
 echo "  • Commands (maps, maps-lite, mr-maps) → .claude/commands/"
 echo "  • Guidelines → .maps/guidelines/"
-echo "  • MCP configuration → .mcp.json (runs via bin/maps-server.sh)"
+echo "  • MCP server → user scope, one database per checkout (runs via bin/maps-server.sh)"
 echo "  • SubagentStop telemetry hook → .claude/settings.json (writes to ~/.maps/telemetry.db)"
 echo "  • Working directory → .maps/"
 echo ""
@@ -288,10 +283,9 @@ echo ""
 echo -e "${BLUE}Example:${NC}"
 echo "  /maps I want to build a user authentication system with JWT tokens"
 echo ""
-echo -e "${YELLOW}If /mcp reports a 'maps' scope conflict:${NC}"
-echo "  An old 'maps' entry in another scope can shadow this one and fail."
-echo "  Keep this project entry and remove the other, for example:"
-echo "  claude mcp remove maps -s local"
+echo -e "${YELLOW}Worktrees:${NC}"
+echo "  Each checkout and git worktree has its own .maps/ and database."
+echo "  An epic started in one worktree is not visible from another."
 echo ""
 echo -e "${YELLOW}Note for mr-maps (MetaRouter) users:${NC}"
 echo "  • mr-maps needs the Shortcut MCP server. A read-capable one is required."

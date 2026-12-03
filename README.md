@@ -74,7 +74,8 @@ This will:
 - ✓ Copy all agent personas to `.claude/agents/`
 - ✓ Copy all commands (`/maps`, `/maps-lite`, `/mr-maps`) to `.claude/commands/`
 - ✓ Copy guidelines to `.maps/guidelines/`
-- ✓ Configure the MCP server in `.mcp.json` (merges, doesn't overwrite)
+- ✓ Register the MCP server once, at user scope, with no project path
+- ✓ Remove an old `maps` entry from the project's `.mcp.json`, if an earlier setup wrote one
 - ✓ Create the `.maps/` directory structure
 
 The MCP server is wired through a launcher, `bin/maps-server.sh`, so it always runs under the node pinned in the MAPS repo, regardless of the node your project pins.
@@ -84,7 +85,9 @@ The MCP server is wired through a launcher, `bin/maps-server.sh`, so it always r
 2. Run `/mcp` and confirm `maps` shows **connected**.
 3. You're ready to use `/maps`, `/maps-lite`, or `/mr-maps`.
 
-**If `/mcp` reports a `maps` scope conflict:** an old `maps` entry in another scope can shadow the new one and fail. Keep the project entry and remove the other, for example `claude mcp remove maps -s local`.
+**If `maps` uses the wrong database:** a `maps` entry at local or project scope outranks the user entry and pins one project path. Remove it, for example `claude mcp remove maps -s local`, then restart Claude Code.
+
+**Worktrees:** each checkout and each git worktree has its own `.maps/` and database. Two sessions in different worktrees never share a database. An epic started in one worktree is not visible from another.
 
 ## Usage
 
@@ -237,22 +240,15 @@ maps/
 
 ### MCP Server Configuration
 
-MAPS adds this entry to your project's `.mcp.json`:
+The setup script registers the server once, at user scope:
 
-```json
-{
-  "mcpServers": {
-    "maps": {
-      "command": "/path/to/maps/bin/maps-server.sh",
-      "args": [
-        "/path/to/your/project"
-      ]
-    }
-  }
-}
+```bash
+claude mcp add maps --scope user -- /path/to/maps/bin/maps-server.sh
 ```
 
-The `command` is a launcher that runs the server under the node pinned in the MAPS repo, so a different node in your project cannot break it. The setup script writes this automatically and merges with existing configurations. It never overwrites other servers.
+The entry has no project path. Claude Code starts the server in the session's folder and sets `CLAUDE_PROJECT_DIR`, and the server uses `<that folder>/.maps/maps.db`. So one entry serves every project and every git worktree. The database opens on the first MAPS tool call, so other sessions create no `.maps/`.
+
+The command is a launcher that runs the server under the node pinned in the MAPS repo, so a different node in your project cannot break it. An explicit project path argument still works and wins over the session folder.
 
 ## Development
 

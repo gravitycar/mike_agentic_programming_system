@@ -6,7 +6,7 @@
 The MCP Server is the bridge between LLM-powered agents and the MAPS database. It runs locally, communicates over stdio, and exposes tools that agents use to create, query, and update tasks and documents.
 
 ## Context
-From the initial design notes: The MCP Server runs from the MAPS project directory, communicates over stdio, and is configured per-project via `mcp.json`. It manages SQLite lifecycle and accepts a project working directory to isolate databases per project.
+From the initial design notes: The MCP Server runs from the MAPS project directory, communicates over stdio, and is registered once, at user scope. It manages SQLite lifecycle and takes its project from the Claude session (`CLAUDE_PROJECT_DIR`, else its working folder) unless a project path argument is given, so each checkout and git worktree has its own database.
 
 ## Requirements
 

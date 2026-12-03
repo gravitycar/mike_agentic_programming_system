@@ -144,7 +144,6 @@ mike_agentic_programming_system/
 
 ```
 target-project/
-├── .mcp.json                     # MCP server config (merged, not overwritten)
 ├── .claude/
 │   ├── settings.json              # SubagentStop telemetry hook (merged, not overwritten)
 │   ├── agents/                   # Agent persona markdown files
@@ -184,7 +183,7 @@ Read these specs in order — later specs depend on earlier ones.
 | **05-orchestrator.md** | `/maps` command behavior | Crash recovery, hard limits (3/5/unlimited), session model, code undo |
 | **06-compressor.md** | Semantic densification | 3-pass rule-based compression, lossless at the word level, compress every document by path, code blocks excluded |
 | **07-workflow.md** | 20-step workflow | Sequential execution, review loops, integration testing, backward navigation |
-| **08-project-setup.md** | Setup script and portability | `maps-init.sh`, `.mcp.json` merge, idempotent, Node.js + Claude Code prerequisites |
+| **08-project-setup.md** | Setup script and portability | `maps-init.sh`, user-scope MCP entry with no project path, one database per checkout or worktree, idempotent, Node.js + Claude Code prerequisites |
 | **09-maps-lite.md** | Lightweight `/maps` variant for small changes/bug fixes | Merged change brief, section-writing delegation contract, `question`-task confirmation gate, escalation, conditional Step 20 |
 | **10-telemetry.md** | Sub-agent token/time telemetry | `SubagentStop` hook, shared cross-project `~/.maps/telemetry.db`, `telemetry_report` tool |
 | **11-intake.md** | Step 0 Intake and the Direct path | Scope probe, four outcomes (Direct / Lite / Full / Nothing), Critic diff review, 2-iteration fix loop, escalation in place |
@@ -281,5 +280,5 @@ Forward-only. Never reopen completed tasks — create new ones instead.
 - **Agents own task status**: Agents set their own `in_progress` and `done` via `task_update`.
 - **Code undo before rebuild**: `git checkout` modified files + delete new files.
 - **Open question resolution**: One at a time, interactively, recorded before moving on.
-- **`.mcp.json` handling**: Merge MAPS entry into existing `mcpServers` object — never overwrite the file.
+- **MCP registration**: One user-scope `maps` entry with no project path. The server uses the session's folder, so each checkout and git worktree has its own `.maps/maps.db`. `maps-init.sh` removes only the `maps` entry from an old `.mcp.json`, never the file.
 - **`.claude/settings.json` handling**: Merge the `SubagentStop` telemetry hook into existing `hooks.SubagentStop`, deduped by command string — never overwrite the file.

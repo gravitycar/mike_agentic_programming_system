@@ -4,7 +4,7 @@
  */
 
 import { readFileSync, statSync } from 'node:fs';
-import { isAbsolute, resolve } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import {
@@ -318,7 +318,10 @@ export class MapsServer {
 
         // Special case: project_init doesn't need database
         if (name === 'project_init') {
-          const result = projectInit(args as any);
+          const result = {
+            ...projectInit(args as any),
+            db_path: this.openDatabase() ? join(this.projectPath!, '.maps', 'maps.db') : null,
+          };
           return {
             content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
           };
@@ -343,11 +346,11 @@ export class MapsServer {
         }
 
         // All other tools need database
-        if (!this.database) {
+        if (!this.openDatabase()) {
           throw new Error('Database not initialized. Call project_init first or provide project_path.');
         }
 
-        const db = this.database.getDb();
+        const db = this.database!.getDb();
         let result: any;
 
         // Route to appropriate tool function
@@ -435,9 +438,14 @@ export class MapsServer {
     });
   }
 
+  /** The database opens on first use, so a session that never calls MAPS creates no .maps/. */
   initDatabase(projectPath: string) {
     this.projectPath = resolve(projectPath);
-    this.database = new MapsDatabase(projectPath);
+  }
+
+  private openDatabase(): MapsDatabase | null {
+    if (!this.database && this.projectPath) this.database = new MapsDatabase(this.projectPath);
+    return this.database;
   }
 
   /**

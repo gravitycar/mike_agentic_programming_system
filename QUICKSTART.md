@@ -44,7 +44,7 @@ For Claude Code to load the MCP server, you need to restart:
 claude
 ```
 
-Then run `/mcp` and confirm `maps` shows **connected**. If it reports a `maps` scope conflict, an old entry in another scope is shadowing this one. Remove it, for example `claude mcp remove maps -s local`, then reconnect.
+Then run `/mcp` and confirm `maps` shows **connected**. If `maps` uses the wrong database, an old local or project entry with a fixed path is overriding the user entry. Remove it, for example `claude mcp remove maps -s local`, then restart Claude Code.
 
 ## Step 4: Start Your First MAPS Project
 
