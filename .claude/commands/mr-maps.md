@@ -75,7 +75,7 @@ Rules:
 - Register every document with its real path. The artifacts table stays the source of truth for lookup.
 - The `code_review_log` and `answer_log` rows are append-only shared files. Follow the base rule: never pass them in a Delegation Contract block; name the path in the task description with an append instruction.
 - The `<spec-name>` is a short kebab-case name for the spec, for example `audit-log-triggers.md`. Choose it once at step 4 and reuse it.
-- **No sign-off commit at step 10.** The base commits the spec at sign-off. `mr-maps` skips that commit. It marks the sign-off task `done` and moves on to step 11.
+- **No sign-off commit at step 10.** As in the base, the sign-off task is marked `done` and the spec is not committed.
 
 ---
 

@@ -313,7 +313,7 @@ When tests fail (steps 17a, 19a), you determine the root cause.
    - No code, test, or plan change can make the failure pass, because the acceptance criterion (or the spec behind it) is itself contradictory, unsatisfiable, or incorrect — a wrong target, not a downstream defect
    - This is distinct from "test is wrong": the test *mechanism* may be fine; it is the *criterion* that is wrong
    - Do NOT route into the fix loop — that burns iterations against an impossible target
-   - You do not rewrite a signed-off, git-committed spec. **Nominate escalation**: record the determination `CRITERION WRONG` with your reasoning. The `/maps` orchestrator stops the loop for this criterion and escalates to the user, who either amends the spec (creating new superseding tasks via the Revisiting-Earlier-Phases flow) or overrules you and the loop resumes.
+   - You do not rewrite a signed-off spec. **Nominate escalation**: record the determination `CRITERION WRONG` with your reasoning. The `/maps` orchestrator stops the loop for this criterion and escalates to the user, who either amends the spec (creating new superseding tasks via the Revisiting-Earlier-Phases flow) or overrules you and the loop resumes.
    - This verdict is available in all triage steps (17a, 19a, 20b) but is primarily exercised in Step 20b (acceptance verification), where wrong targets most often surface.
 
 ### Triage Output Format

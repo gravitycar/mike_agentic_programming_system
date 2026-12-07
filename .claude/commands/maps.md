@@ -37,7 +37,7 @@ You NEVER perform agent work yourself. You construct a delegation prompt, spawn 
 5. **Critic** — Critical Review #1
 6-7. **User** — Reviews spec + resolves open questions
 8. **Critic** — Critical Review #2
-9-10. **User** — Addresses questions + signs off (git commit)
+9-10. **User** — Addresses questions + signs off (no commit: MAPS documents are never committed)
 10a. **LLM Security Auditor** — LLM Security Review of Specification (skips if no LLM integration)
 10b. **User** — Resolves security questions (skips if 10a found no issues)
 10c. **LLM Security Auditor** — LLM Security Review iteration #2 (only if 10b produced changes; 2-iteration hard limit)
@@ -484,7 +484,7 @@ When `next_task` returns a task with `agent="user"`:
 
 **Why delegate recording:** MCP tool results stay in context for the entire session. Recording N answers inline adds N `task_update` responses to the main context permanently. Delegating recording keeps that chatter in the child's context window, not yours.
 
-**What stays inline (never delegated):** Spec sign-off git commits, checkpoint commits on the work branch, and follow-up task creation — these are orchestration steps, not recording, and involve only 1-3 MCP calls total.
+**What stays inline (never delegated):** Spec sign-off, checkpoint commits on the work branch, and follow-up task creation — these are orchestration steps, not recording, and involve only 1-3 MCP calls total.
 
 **Example: Open Question Resolution (Steps 7, 9, 14)**
 
@@ -541,11 +541,7 @@ Present the spec summary to the user:
 
 User: "Yes, approved"
 
-[Commit the spec to git — inline, this is orchestration not recording]:
-git add .maps/docs/[epic-slug]/specification/spec.md
-git commit -m "Approve specification for [epic name]
-
-Co-Authored-By: Claude <noreply@anthropic.com>"
+[No git commit. MAPS documents are never committed; sign-off is recorded in the task database.]
 
 [Mark sign-off task as done, create catalog task — inline, only 2-3 MCP calls]
 ```
@@ -559,7 +555,7 @@ The catalog review is **a single Critic pass, not a loop.** The catalog is a sho
 3. **11b — the user reviews and approves the catalog.** This runs on **every epic**, whether or not the Critic raised anything. Present the catalog, the Critic's findings, and any open questions in one sitting. Collect answers, then delegate the recording to a child.
 4. **If the user asks for changes**, delegate the Architect again and return to step 3. This human loop has **no iteration limit**, matching the spec review loop: it ends when the user approves.
 
-The catalog is not committed to git, so approval is recorded by marking the task done. There is no sign-off commit as there is at step 10.
+The catalog is not committed to git, so approval is recorded by marking the task done, as at step 10.
 
 Only after approval do you create the plan tasks. A catalog defect multiplies by the number of items, so nothing downstream should exist until the division of work is settled.
 
@@ -592,7 +588,7 @@ any test has been written.
 2. Record the branch the user is on: `config_set key="start_branch:<epic-id>" value="<branch>"`.
 3. `git checkout -b maps/<epic-slug>`.
 
-Never commit to the branch the user started on (the Step 10 spec commit is the one exception, and it happens before the work branch exists). Never push, open an MR, or merge.
+Never commit to the branch the user started on. Never commit a MAPS document (spec, catalog, plan, review log, or anything else under `.maps/`). Only code and tests are committed. Never push, open an MR, or merge.
 
 **Checkpoint commits.** Commit at each of these points:
 - an item's unit tests pass (end of Step 17 for that item);

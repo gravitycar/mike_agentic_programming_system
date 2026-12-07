@@ -96,7 +96,7 @@ Follow the Specification Guidelines document. Key principles:
    - Use a placeholder for any API key, password, token, or connection string, e.g. `<API_KEY_PLACEHOLDER>`
    - Name where the real value is retrieved from (an environment variable, a secret manager), not what the value is
    - A worked example may use a fabricated value, but it must read as obviously fake, never as a plausible real credential
-   - The spec is committed to git, so a real secret written here lands in version control (specification guidelines, pitfall 15)
+   - The spec is shared with reviewers and other agents, so a real secret written here leaks (specification guidelines, pitfall 15)
 
 7. **State the loading/error/empty contract for async UI data**
    - When a feature involves async data in the UI, state the loading/error/empty contract explicitly, and name exactly one owner of any state also kept by a wrapped third-party component
