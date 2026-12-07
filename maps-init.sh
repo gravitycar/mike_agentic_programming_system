@@ -215,32 +215,44 @@ NODE
 
 echo -e "${GREEN}✓${NC} SubagentStop telemetry hook configured in .claude/settings.json"
 
-# Add .maps/maps.db and .maps/.active_task to .gitignore (track docs, ignore
-# the database and the per-delegation task marker)
-if [ -f "$PROJECT_DIR/.gitignore" ]; then
-    if ! grep -q "^\.maps/maps\.db$" "$PROJECT_DIR/.gitignore"; then
-        echo -e "${BLUE}Adding .maps/maps.db to .gitignore...${NC}"
-        echo "" >> "$PROJECT_DIR/.gitignore"
-        echo "# MAPS database (docs are tracked)" >> "$PROJECT_DIR/.gitignore"
-        echo ".maps/maps.db" >> "$PROJECT_DIR/.gitignore"
-        echo -e "${GREEN}✓${NC} Added .maps/maps.db to .gitignore"
-    else
-        echo -e "${YELLOW}.maps/maps.db already in .gitignore${NC}"
+# Keep MAPS out of git through the clone's info/exclude, never the project's
+# .gitignore: an edit to a tracked .gitignore is itself a change that can slip
+# into a commit. info/exclude is never committed, and every worktree of the
+# clone shares it. .maps/ covers maps.db, .active_task, and every document.
+# The installed personas and commands are excluded too, so they don't show up
+# as untracked files; a line for a file the repo already tracks has no effect.
+echo -e "${BLUE}Excluding MAPS files from git...${NC}"
+
+if GIT_COMMON_DIR=$( cd "$PROJECT_DIR" && git rev-parse --path-format=absolute --git-common-dir 2>/dev/null ); then
+    EXCLUDE_FILE="$GIT_COMMON_DIR/info/exclude"
+    mkdir -p "$GIT_COMMON_DIR/info"
+    touch "$EXCLUDE_FILE"
+
+    EXCLUDE_PATTERNS=(".maps/" ".claude/settings.json.backup")
+    for f in "$MAPS_DIR/.claude/agents/"*.md; do
+        [ -e "$f" ] && EXCLUDE_PATTERNS+=(".claude/agents/$(basename "$f")")
+    done
+    for f in "$MAPS_DIR/.claude/commands/"*.md; do
+        [ -e "$f" ] && EXCLUDE_PATTERNS+=(".claude/commands/$(basename "$f")")
+    done
+
+    if ! grep -qx "# MAPS (local install, never committed)" "$EXCLUDE_FILE"; then
+        printf '\n# MAPS (local install, never committed)\n' >> "$EXCLUDE_FILE"
     fi
-    if ! grep -q "^\.maps/\.active_task$" "$PROJECT_DIR/.gitignore"; then
-        echo ".maps/.active_task" >> "$PROJECT_DIR/.gitignore"
-        echo -e "${GREEN}✓${NC} Added .maps/.active_task to .gitignore"
-    else
-        echo -e "${YELLOW}.maps/.active_task already in .gitignore${NC}"
+    for pattern in "${EXCLUDE_PATTERNS[@]}"; do
+        if ! grep -qxF "$pattern" "$EXCLUDE_FILE"; then
+            echo "$pattern" >> "$EXCLUDE_FILE"
+            echo -e "${GREEN}✓${NC} Excluded $pattern"
+        fi
+    done
+    echo -e "${GREEN}✓${NC} MAPS files excluded in $EXCLUDE_FILE"
+
+    if ( cd "$PROJECT_DIR" && git ls-files --error-unmatch .maps/maps.db > /dev/null 2>&1 ); then
+        echo -e "${RED}Warning: .maps/maps.db is tracked by git. An exclude cannot hide a tracked file.${NC}"
+        echo "  Remove it from the index with: git rm --cached .maps/maps.db"
     fi
 else
-    echo -e "${YELLOW}No .gitignore found, creating one...${NC}"
-    cat > "$PROJECT_DIR/.gitignore" <<EOF
-# MAPS database (docs are tracked)
-.maps/maps.db
-.maps/.active_task
-EOF
-    echo -e "${GREEN}✓${NC} Created .gitignore with .maps/maps.db and .maps/.active_task"
+    echo -e "${YELLOW}Not a git repository: nothing to exclude.${NC}"
 fi
 
 # Make the launchers executable. Git usually preserves this bit, but be safe.
@@ -290,9 +302,8 @@ echo ""
 echo -e "${YELLOW}Note for mr-maps (MetaRouter) users:${NC}"
 echo "  • mr-maps needs the Shortcut MCP server. A read-capable one is required."
 echo "    A write-capable one lets mr-maps create epics and stories for you."
-echo "  • mr-maps commits documents to docs/plans/sc-<epic#>/ and treats all of"
-echo "    .maps/ as internal scratch. Gitignore the whole .maps/ directory"
-echo "    instead of just .maps/maps.db."
+echo "  • MAPS never commits its documents; everything under .maps/ is local."
+echo "    This script excludes .maps/ from git in .git/info/exclude."
 echo "  • Start it with: /mr-maps <problem statement for a Shortcut epic>"
 echo ""
 echo "Documentation:"
